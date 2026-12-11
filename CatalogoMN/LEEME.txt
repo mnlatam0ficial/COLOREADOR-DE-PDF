@@ -1,0 +1,403 @@
+CATÁLOGO MN — APP NATIVA 1.4
+============================
+NUEVO EN 1.4 (revisión completa y correcciones)
+- Arreglos: compila con Java 17 y con Java 21; un respaldo dañado ya no
+  cuelga la app; ya no puede borrar fotos originales de tu galería; una
+  foto dañada ya no tumba el PDF (sale "Sin foto"); al importar un
+  catálogo que otra app volvió a guardar, cada foto sale con su producto;
+  Luis Agent ya no puede sacar un respaldo sin preguntarte.
+- La IA: Claude usa la búsqueda en internet nueva (más precisa y gasta
+  menos) y ya no corta el JSON en respuestas largas; si tu cuenta no deja
+  buscar, contesta sin buscar en vez de decir "clave mala". ChatGPT ya no
+  apaga la búsqueda cuando cambia de modelo.
+- Nuevo: Ajustes → "Volver a los ajustes recomendados" y, en Precios
+  automáticos, "Llenar los niveles vacíos con precios sugeridos".
+- La lista completa, con el porqué de cada cosa: CAMBIOS_1.4.md.
+  Para qué sirve cada parte del código: GUIA_DEL_CODIGO.md.
+
+NUEVO EN 1.3
+- La IA trabaja como catalogadora de museo: lee lo que trae escrito cada
+  artículo (etiquetas, códigos, grabados), lo investiga en internet y
+  regresa un JSON limpio, sin precios ni palabras de venta: nombre
+  oficial, ficha técnica (marca, modelo, color, contenido, código,
+  material, año, hecho en), descripción técnica y un NIVEL del 1 al 5
+  según en cuánto se consigue en internet (sección 3D).
+- Precios automáticos: tú decides tu precio en MXN por nivel o por
+  categoría, y la app lo pone sola al agregar fotos, al pasar un PDF y
+  al armar tu PDF (sección 3C).
+- El catálogo en PDF trae la ficha técnica de cada producto, como la
+  cartela de un museo.
+- "Investigar con la IA" en un producto, e "Investigar mi catálogo" para
+  llenar la ficha y el nivel de lo que ya tenías.
+
+NUEVO EN 1.2
+- Importar de un PDF: pasa los artículos de tus catálogos y listas de
+  precios anteriores (de la versión web, de esta app o de otra tienda)
+  con su foto, precio y descripción. Los revisas, borras los que no
+  quieras y los agregas (sección 3B).
+- La IA les pone el nombre como se venden en internet (marca, modelo y
+  versión) y puede buscarlo para confirmarlo. Las fotos nuevas que
+  tomes también usan ese formato de nombre.
+- Los PDFs que hagas desde ahora llevan adentro los datos exactos de cada
+  producto: si un día los importas, salen idénticos.
+
+NUEVO EN 1.1
+- Luis Agent ya puede usar tu catálogo: buscar productos, ver sus fotos,
+  ponerles nombre y precio, cambiar precios, marcar agotados, mandar el
+  catálogo o las fotos a un chat y pasar tus precios a su Lista de
+  precios (sección 5).
+- La IA de las fotos ahora puede ser Claude, ChatGPT o Gemini: las mismas
+  de Luis Agent, así pegas la misma clave (Ajustes → Inteligencia
+  artificial).
+- "Mandar" puede abrir directo el chat de un número (lo usa Luis Agent).
+
+Tu app de catálogos hecha desde cero en Java: sin la página web adentro
+y sin Netlify. Todo vive en tu celular. Se compila en Termux igual que
+Luis Agent: aapt2 + javac + d8 + apksigner. Java 11, sin AndroidX,
+minSdk 28 (Android 9), targetSdk 33, firma v1 + v2 + v3.
+
+Es una app aparte (paquete com.mnlatam.catalogosmn): NO borra ni pisa
+a la versión web ("Catálogos MN"). En el celular se llama "Catálogo MN".
+
+
+1. COMPILAR E INSTALAR
+----------------------
+Copia CatalogoMN_1.4.zip a Descargas y pega esto en Termux
+(si Termux dice "Permission denied", corre antes: termux-setup-storage):
+
+  mkdir -p ~/CatalogoMN && cd ~/CatalogoMN
+  unzip -o /storage/emulated/0/Download/CatalogoMN_1.4.zip
+  bash build_termux.sh
+
+Al terminar deja CatalogoMN.apk en Descargas: ábrelo y toca Instalar
+(si ya tenías otra versión, dice "Actualizar": tus productos y fotos
+se quedan; los precios que ya tenías no cambian solos).
+
+El script usa lo mismo que Luis Agent:
+  - android.jar en ~/android-equalizer/sdk/android-34/android.jar
+    (o dile otro:  ANDROID_JAR=/ruta/android.jar bash build_termux.sh)
+  - tu llave ~/.luis_agent/luis_agent.keystore (alias luisagent).
+    Si no existe, crea una propia en ~/.catalogos_mn/ — respáldala.
+Si algo falla, el script dice en rojo qué comando falló: pégamelo.
+Necesitas Java 17 o 21 (pkg install openjdk-17, o openjdk-21). Si no
+tienes zipalign, también compila (es opcional).
+
+Mismo método escrito a mano, por si lo prefieres:
+
+  cd ~/CatalogoMN
+  WORK="$PWD/build"; OUT="$WORK/out"; CLASSES="$WORK/classes"; DEX="$WORK/dex"
+  PLATFORM="$HOME/android-equalizer/sdk/android-34/android.jar"
+  rm -rf "$WORK"; mkdir -p "$OUT" "$CLASSES" "$DEX"
+  aapt2 compile --dir res -o "$WORK/res.zip"
+  aapt2 link -o "$OUT/base.apk" -I "$PLATFORM" --manifest AndroidManifest.xml -R "$WORK/res.zip" -A assets --java "$WORK/gen" --auto-add-overlay --min-sdk-version 28 --target-sdk-version 33
+  find java "$WORK/gen" -name "*.java" > "$WORK/sources.txt"
+  javac -encoding UTF-8 --release 11 -parameters -nowarn -classpath "$PLATFORM" -d "$CLASSES" @"$WORK/sources.txt"
+  jar cf "$WORK/classes-raw.jar" -C "$CLASSES" .
+  d8 --lib "$PLATFORM" --min-api 28 --release --output "$DEX" "$WORK/classes-raw.jar"
+  (cd "$DEX" && zip -q "$OUT/base.apk" classes.dex)
+  apksigner sign --ks ~/.luis_agent/luis_agent.keystore --ks-key-alias luisagent --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$WORK/CatalogoMN.apk" "$OUT/base.apk"
+  cp "$WORK/CatalogoMN.apk" /storage/emulated/0/Download/
+
+
+2. PASA TUS DATOS DE LA VERSIÓN WEB
+-----------------------------------
+  1. En la app vieja (la web): Exportar respaldo → queda un .json.
+  2. En la nueva: Ajustes → Restaurar un respaldo → elige ese .json.
+Pasan tus productos con su foto, precios, agotados, el nombre del
+negocio, tu WhatsApp, la descripción y la clave de la IA. Las fotos
+sueltas de la galería web que no estaban en ningún producto no pasan.
+Cuando veas todo bien, ya puedes desinstalar la app vieja.
+
+
+3. CÓMO SE USA
+--------------
+- Cámara (abajo a la izquierda): toma o elige fotos, varias a la vez.
+  La IA las cataloga (nombre oficial, categoría, descripción, ficha
+  técnica y nivel) y junta las fotos del mismo producto. Si tienes
+  reglas de precio, el precio se pone solo (dice "auto"). Revisa y toca
+  "Guardar". Toca "Nivel" para cambiarlo, o la ficha para abrirla.
+- También desde la galería o WhatsApp: Compartir → "Agregar al catálogo".
+- Si una foto se parece a un producto que ya tienes, te pregunta
+  "¿Es otra foto del mismo?" y la agrega a sus fotos.
+- Si sales a medias no se pierde nada: en Inicio aparece
+  "N fotos esperan su precio" → Completar.
+- Toca un producto para editarlo. La primera foto es la portada; deja
+  presionada una foto para ponerla de portada, moverla o quitarla.
+  Todo se guarda solo.
+- "Mandar catálogo" → Catálogo completo (PDF, una hoja por producto con
+  todas sus fotos), Lista de precios (PDF ligero) o Tarjetas (una imagen
+  por producto, para chats y estados). Va directo a WhatsApp Business.
+  Cada hoja trae el botón "Pídelo por WhatsApp", que abre el chat contigo
+  con el producto y el precio ya escritos.
+- En un producto, "Mandar con sus N fotos" manda sus fotos con nombre y
+  precio.
+- En la lista, deja presionado un producto: agotado, mandar o eliminar.
+
+3B. IMPORTAR DE UN PDF (tus catálogos anteriores)
+-------------------------------------------------
+Toca el botón de la hoja (arriba, junto a Ajustes) → "Elegir el PDF".
+También: en WhatsApp o en Archivos, Compartir el PDF → "Importar a
+Catálogo MN". O pídeselo a Luis Agent (/importar).
+
+Qué PDFs entiende:
+  - Catálogos y listas de precios de la versión web (1 artículo por
+    hoja) y de esta app: se leen solos, sin IA y sin internet.
+  - PDFs de otras tiendas o proveedores: los lee la IA hoja por hoja
+    (necesita tu clave en Ajustes). Sin IA, se adivinan los que tienen
+    foto con nombre y precio, o los renglones "nombre ..... $precio".
+Solo saca artículos: la portada, el logo y los datos de contacto no.
+
+Las fotos salen tal cual venían dentro del PDF (misma calidad). Si una
+foto no se puede copiar, se recorta de la hoja.
+
+La catalogadora: con tu IA conectada, cada artículo queda con su nombre
+oficial (marca, modelo y versión, con las mayúsculas correctas: "tenis
+adidas samba og negros" → "Adidas Samba OG"), su ficha técnica y su
+nivel (sección 3D). No cambia el modelo, la capacidad ni el color.
+
+Precios: arriba de la lista eliges "Del PDF" (se respetan los precios
+que traía; los que no traían precio toman tu regla) o "Mis reglas"
+(todos los que tengan regla toman tu precio). Lo que escribas a mano en
+la revisión no se cambia.
+
+La revisión, antes de agregar:
+  - "Nivel" se cambia tocándolo; el precio "auto" se pone al día.
+  - La X quita un artículo (abajo aparece "Deshacer").
+  - "En el PDF: «…» · usar ese" regresa al nombre que traía el PDF.
+  - Puedes corregir nombre, categoría, precio y moneda (toca MXN/USD).
+  - "Ya lo tienes en tu catálogo": no se agrega otra vez, a menos que
+    toques "Agregarlo igual".
+  - "Agregar N artículos" los pasa a tu catálogo con sus fotos.
+Si sales a medias, la revisión se queda guardada: en Inicio aparece
+"Artículos de tu PDF por revisar". "Descartar" la borra sin agregar nada.
+
+3C. PRECIOS AUTOMÁTICOS (TUS REGLAS)
+------------------------------------
+Ajustes → Precios automáticos. La IA no pone precios: solo dice el
+nivel del artículo, según en cuánto se consigue hoy en internet:
+    Nivel 1  hasta $500         Nivel 4  de $3,000 a $6,000
+    Nivel 2  de $500 a $1,500   Nivel 5  más de $6,000
+    Nivel 3  de $1,500 a $3,000
+("Cambiar los rangos de cada nivel" si tus artículos son de otro rango.)
+
+Tú pones tu precio en MXN:
+  - Por nivel: Nivel 3 → $1,299, por ejemplo.
+  - Por categoría: Gorras → $450 (todas las gorras, del nivel que sean).
+  - Por categoría y nivel: Tenis nivel 4 → $1,899 ("Precio por nivel").
+Qué regla gana: categoría y nivel → categoría → nivel. Si ninguna
+aplica, el precio no se toca (lo pones tú).
+
+Vienen PRENDIDOS pero SIN precios: no hacen nada hasta que pongas los
+tuyos. Para no empezar en blanco: "Llenar los niveles vacíos con precios
+sugeridos" pone la mitad de cada rango (250 · 1,000 · 2,300 · 4,500 ·
+7,500 con los rangos de fábrica). Te enseña los montos antes y no toca
+los niveles que ya tienen precio. Cámbialos a lo que tú cobres.
+
+Dónde se usa:
+  - Fotos nuevas: el precio se pone solo y dice "auto".
+  - Importar de un PDF: "Del PDF" o "Mis reglas" (sección 3B).
+  - Al armar el catálogo, la lista o las tarjetas: los precios "auto" se
+    ponen al día con tus reglas de ese momento.
+  - "Usar mis reglas en todo el catálogo": pasa a automático todo
+    producto que tenga regla (los demás se quedan como están).
+Si escribes un precio a mano, ese producto deja de seguir tus reglas.
+En el producto, "Con tus reglas sería $… · Usar" lo regresa.
+
+3D. LA CATALOGADORA (cómo trabaja la IA)
+-----------------------------------------
+La IA tiene el papel de catalogadora de una colección: registra cada
+pieza como la ficha técnica de un museo.
+  1. Lee lo que está grabado, impreso o bordado en la pieza, sus
+     etiquetas o su caja (código de estilo o SKU, contenido, "Made in…").
+  2. Investiga en internet qué es exactamente (marca, modelo, versión,
+     color oficial, año, materiales) y en cuánto se consigue hoy.
+  3. Regresa un JSON limpio: nombre, marca, modelo, variante, medida,
+     código, material, año, origen, inscripciones, categoría, descripción
+     técnica, nivel (1 a 5) y "seguro" (si pudo confirmar qué es).
+Nunca regresa precios ni habla de ventas, clientes o envíos: se lo pide
+la instrucción y, si algo se cuela, la app lo quita antes de guardarlo.
+Si no pudo confirmar qué pieza es, la ficha dice "Sin confirmar":
+revísala.
+
+"Investigar en internet" (Ajustes → Inteligencia artificial, viene
+prendido): la IA confirma cada artículo en internet. Claude y ChatGPT
+cobran cada búsqueda (en Claude, 10 dólares por cada 1,000); Gemini trae
+5,000 búsquedas gratis al mes. Si lo apagas, la IA cataloga con lo que
+ve y lo que sabe (más rápido, menos exacto).
+
+Lo que ya tenías:
+  - En un producto: "Investigar con la IA" (abajo de la ficha) llena su
+    ficha y su nivel; si sugiere otro nombre o descripción, te pregunta.
+  - En Precios automáticos: "Investigar mi catálogo con la IA" llena la
+    ficha y el nivel de todos los que no los tienen. No cambia tus
+    nombres ni tus precios escritos a mano.
+
+
+4. AJUSTES
+----------
+- Tu negocio: nombre (la primera palabra sale en rojo en el PDF),
+  WhatsApp CON la lada del país (52 para México; sin ella el botón del
+  PDF no abre el chat), descripción de la portada, logo y moneda.
+- Estilo del PDF: Negro premium o Rojo.
+- Respaldo cada semana: al abrir la app, si ya pasó una semana, deja un
+  .zip con todo (fotos incluidas) en Descargas y borra el automático
+  anterior. "Respaldar ahora" hace uno cuando quieras.
+- Precios automáticos: tu precio por nivel o categoría (sección 3C).
+- Inteligencia artificial: elige Claude, ChatGPT o Gemini y pega tu
+  clave (puede ser la misma que usas en Luis Agent). Si pegas la clave,
+  la app reconoce sola de cuál es: sk-ant-… es Claude, sk-… es ChatGPT
+  y AIza… es Gemini. "Guardar y probar" te dice si sirve.
+    Claude   console.anthropic.com/settings/keys  cobra por uso (saldo)
+    ChatGPT  platform.openai.com/api-keys         cobra por uso (saldo)
+    Gemini   aistudio.google.com/apikey           gratis con límite diario
+  DeepSeek no sirve aquí: no ve fotos.
+  OJO: el respaldo lleva tus claves. No se lo mandes a otras personas.
+- Luis Agent: ver la sección 5.
+- Volver a los ajustes recomendados (Ajustes → Tus datos): regresa el
+  estilo (Negro premium), el respaldo semanal (prendido), investigar en
+  internet (prendido), leer precios directo (prendido) y mandar solo
+  disponibles (prendido). NO toca tu negocio, WhatsApp, logo, mensaje,
+  moneda, claves de IA, reglas de precio ni productos.
+  La tabla con todos los ajustes y cómo vienen de fábrica está en
+  GUIA_DEL_CODIGO.md, sección 8.
+
+
+5. LUIS AGENT + CATÁLOGO MN
+---------------------------
+A) ENSÉÑALE UNA SOLA VEZ
+   Ajustes → Luis Agent → "Que Luis Agent use tu catálogo" →
+   "Copiar y abrir Luis Agent". Pega la frase en su chat y mándasela.
+   Empieza con "Recuerda que…", así la guarda en su memoria.
+
+B) CÓMO LO HACE
+   Luis Agent abre enlaces como https://catalogomn.invalid/buscar?q=nike
+   con su herramienta abrir_enlace (con "app":"com.mnlatam.catalogosmn").
+   Se abre la pantalla "Catálogo MN · Luis Agent" con la respuesta en
+   letra grande y él la lee. Con /ver?id=12 sale la foto en grande y él
+   la mira con su captura de pantalla: así puede nombrar tus fotos.
+   El dominio .invalid no existe en internet: esos enlaces solo los
+   abre Catálogo MN.
+
+C) COSAS QUE LE PUEDES PEDIR
+   - "Ponle nombre y precio a las fotos pendientes del catálogo"
+       /pendientes → /ver?id=31 → /cambiar?id=31&nombre_nuevo=…&precio=…&guardar=si
+   - "Sube 100 pesos a todos los tenis"   /cambiar?categoria=Tenis&sumar=100
+   - "Marca agotados los Samba"           /cambiar?q=samba&agotado=si
+   - "¿Cuánto cuestan los Air Max?"       /buscar?q=air max
+   - "Mándale a Juan el catálogo de gorras"
+       /mandar?que=catalogo&categoria=Gorras&a=5215512345678
+   - "Mándale las fotos de los Nike"      /mandar?que=fotos&id=12&a=…
+   - "Pasa mis precios a tu lista"        /sincronizar
+   - "Investiga los Samba"                /investigar?id=12
+   - "Ponles a los Jordan nivel 4"        /cambiar?q=jordan&nivel=4
+   - "Que el precio lo pongan mis reglas" /cambiar?id=12&precio=auto
+   La lista completa está en Ajustes → Luis Agent → "Que Luis Agent use
+   tu catálogo" → "Ver comandos" (es lo mismo que él lee).
+
+D) TÚ TIENES LA ÚLTIMA PALABRA
+   - Nada cambia hasta tocar «Aplicar» (o «Eliminar»). La frase le pide
+     tocarlo solo si es lo que tú le pediste y preguntarte antes de borrar.
+   - El respaldo (/respaldo) también pregunta antes, porque el .zip lleva
+     tus claves de IA.
+   - Borrar solo se puede por id o nombre exacto, máximo 10 a la vez.
+   - En WhatsApp nada se envía solo: queda listo en el chat y tú tocas
+     enviar (Luis Agent tiene la misma regla).
+   - El número va con lada (a=52 55 1234 5678). Para México se pasa a
+     521 + 10 dígitos, como lo usa WhatsApp. Sin lada, o si WhatsApp no
+     abre ese chat, eliges el chat a mano.
+
+E) PASAR TUS PRECIOS A SU "LISTA DE PRECIOS"
+   Ajustes → Luis Agent → "Pasar mis precios a Luis Agent" (o él mismo
+   con /sincronizar). Se abre su Lista de precios con tus productos en
+   CSV: revisas y guardas. Así sus borradores de respuesta usan tus
+   precios. Hazlo de nuevo cuando cambies precios.
+
+F) LEER PRECIOS DIRECTO (para una versión futura de Luis Agent)
+Catálogo MN comparte productos y precios solo con apps firmadas con TU
+misma llave (la de Luis Agent). Se apaga en Ajustes → Luis Agent →
+"Leer precios directo". Si algún día lo agregas al proyecto de Luis Agent:
+
+  AndroidManifest.xml:
+    <uses-permission android:name="com.mnlatam.catalogosmn.LEER_PRECIOS" />
+    <queries>
+        <package android:name="com.mnlatam.catalogosmn" />
+    </queries>
+
+  Java:
+    Cursor c = getContentResolver().query(
+        Uri.parse("content://com.mnlatam.catalogosmn.precios/texto"),
+        null, null, null, null);
+    String lista = (c != null && c.moveToFirst()) ? c.getString(0) : "";
+    if (c != null) c.close();
+
+  Rutas:
+    /texto        una sola fila con la lista lista para contestar
+    /productos    una fila por producto: _id, nombre, categoria, precio,
+                  moneda, precio_texto, disponible, descripcion, fotos
+    /disponibles  igual, sin los agotados
+
+Instala primero Catálogo MN y después vuelve a instalar (actualizar)
+Luis Agent: Android solo le da el permiso si la app que lo define ya
+estaba instalada.
+
+G) LO QUE TODAVÍA NO SE PUEDE (y cómo sí)
+   - Catálogo MN no puede leer la clave que guardaste en Luis Agent:
+     Android no deja que una app lea lo que guarda otra. Pégala tú en
+     Ajustes → Inteligencia artificial.
+   - Para que Luis Agent tenga botones o herramientas propias de
+     Catálogo MN (sin abrir enlaces), o que Catálogo MN use la IA de
+     Luis Agent directo, hay que cambiar el código de Luis Agent: para
+     eso se necesita la carpeta del proyecto (el .zip con su código),
+     no el APK.
+
+
+6. ACTUALIZAR LA APP
+--------------------
+Compila con la MISMA llave y toca "Actualizar": tus productos y fotos
+se conservan. Si cambias de llave, Android pide desinstalar y eso BORRA
+los datos de la app: haz un respaldo antes.
+
+
+7. ARCHIVOS DEL PROYECTO
+------------------------
+(Explicado con calma, con los recorridos de cada función, dónde guarda
+la app tus datos y dónde tocar para cambiar algo: GUIA_DEL_CODIGO.md.)
+  LEEME.txt               este archivo: cómo se usa
+  GUIA_DEL_CODIGO.md      para qué sirve cada parte del código
+  CAMBIOS_1.4.md          errores corregidos y mejoras de la 1.4
+  AndroidManifest.xml     permisos, pantallas y proveedores
+  build_termux.sh         compila todo en Termux
+  assets/logo_portada.png logo de la portada del PDF (cámbialo en Ajustes)
+  res/                    ícono, nombre de la app, colores
+  java/com/mnlatam/catalogosmn/
+    MainActivity          Inicio: catálogo, buscar, filtros
+    CapturaActivity       Agregar con fotos (y fotos compartidas)
+    ImportarActivity      Importar de un PDF: revisar, borrar y agregar
+    Importacion           el trabajo de importar (en su propio hilo)
+    PdfLector, Glifos     lector de PDF propio: textos, fotos y su lugar
+    ImportarPdf           reconoce los artículos y arma lo que se le pide a la IA
+    PaginasPdf            dibuja hojas del PDF (para la IA y recortes)
+    ProductoActivity      editar un producto y sus fotos
+    AjustesActivity       tu negocio, estilo, IA, Luis Agent, respaldos
+    AgenteActivity        la pantalla que abre y lee Luis Agent
+    Comandos              los comandos de Luis Agent (pura lógica)
+    LuisAgent             pasarle precios, abrirlo y la frase "Recuerda que…"
+    MandarHoja            Mandar por WhatsApp
+    Base                  lo común: cámara, galería, permisos, diálogos
+    Ui, Icono             colores, letras e íconos del diseño
+    Db, Producto          base de datos (SQLite) y modelo
+    Fotos                 importar, enderezar, reducir y mostrar fotos
+    PdfWriter, Helvetica  escritor de PDF propio (sin librerías)
+    CatalogoPdf           catálogo completo y lista de precios
+    Tarjetas              imágenes por producto
+    Ia, IaNube            la IA en las fotos nuevas y las llamadas a cada IA
+    Catalogador           la catalogadora: sus instrucciones y el JSON limpio
+    Ficha                 la ficha técnica de cada producto
+    ReglasPrecio          tus reglas de precio (nivel y categoría)
+    PreciosActivity       la pantalla de Precios automáticos
+    InvestigarCatalogo    "Investigar mi catálogo" (en su propio hilo)
+    Claude, ChatGpt, Gemini  cada IA; Red hace las llamadas y reintentos
+    Respaldo, RespaldoDatos  respaldos .zip y .json de la web
+    Compartir, ArchivosProvider  WhatsApp, Descargas y archivos
+    PreciosProvider       productos y precios para Luis Agent
+    Ajustes, Tareas, Json, Precios, Textos  utilidades

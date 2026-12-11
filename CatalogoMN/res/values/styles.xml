@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Negro profundo del diseño: sin destello blanco al abrir -->
+    <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:colorBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@color/barra</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:colorPrimary">@color/barra</item>
+        <item name="android:colorPrimaryDark">@color/barra</item>
+        <item name="android:colorAccent">@color/rojo</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Catálogo MN (app nativa) — Java 11 sin AndroidX, se compila en Termux con build_termux.sh.
+     Paquete propio (com.mnlatam.catalogosmn): NO reemplaza a la versión web (com.mnlatam.catalogos),
+     así puedes pasar tus datos con un respaldo antes de desinstalar la otra. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mnlatam.catalogosmn"
+    android:versionCode="5"
+    android:versionName="1.4">
+
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="33" />
+
+    <!-- Solo para la IA de las fotos (Claude, ChatGPT o Gemini) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Solo Android 9 lo necesita para guardar en Descargas -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- Luis Agent (firmado con la misma llave) puede leer productos y precios -->
+    <permission
+        android:name="com.mnlatam.catalogosmn.LEER_PRECIOS"
+        android:label="Leer productos y precios de Catálogo MN"
+        android:protectionLevel="signature" />
+
+    <queries>
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.whatsapp" />
+        <!-- Luis Agent: saber si está instalado, abrirlo y pasarle tus precios -->
+        <package android:name="com.luis.agent" />
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Tema"
+        android:allowBackup="true"
+        android:usesCleartextTraffic="false"
+        android:largeHeap="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Agregar con fotos". También recibe fotos compartidas desde la galería o WhatsApp -->
+        <activity
+            android:name=".CapturaActivity"
+            android:exported="true"
+            android:label="Agregar al catálogo"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ProductoActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".AjustesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <!-- Precios automáticos: tu precio en MXN por nivel o categoría -->
+        <activity
+            android:name=".PreciosActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <!-- Importar de un PDF: catálogos y listas de precios viejos (también "Compartir → Importar a Catálogo MN") -->
+        <activity
+            android:name=".ImportarActivity"
+            android:exported="true"
+            android:label="Importar a Catálogo MN"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+
+        <!-- Puerta para Luis Agent: abrir_enlace https://catalogomn.invalid/<comando>?… con "app":"com.mnlatam.catalogosmn".
+             El dominio .invalid no existe en internet: esos enlaces solo los abre esta app (y catalogomn://… también).
+             Nada se cambia ni se borra sin tocar «Aplicar» o «Eliminar» en esta pantalla. -->
+        <activity
+            android:name=".AgenteActivity"
+            android:exported="true"
+            android:label="Catálogo MN · Luis Agent"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="catalogomn" />
+            </intent-filter>
+            <!-- El dominio .invalid no existe a propósito: no es un "App Link" verificable, solo el enlace que abre Luis Agent -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="catalogomn.invalid" />
+            </intent-filter>
+        </activity>
+
+        <!-- Comparte PDFs, tarjetas y fotos con WhatsApp; recibe la foto de la cámara -->
+        <provider
+            android:name=".ArchivosProvider"
+            android:authorities="com.mnlatam.catalogosmn.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Productos y precios para Luis Agent (solo apps con tu misma firma) -->
+        <provider
+            android:name=".PreciosProvider"
+            android:authorities="com.mnlatam.catalogosmn.precios"
+            android:exported="true"
+            android:readPermission="com.mnlatam.catalogosmn.LEER_PRECIOS" />
+    </application>
+</manifest>

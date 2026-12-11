@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#FF0A0A0A</color>
+    <color name="barra">#FF0A0A0A</color>
+    <color name="rojo">#FFE8001C</color>
+    <color name="icono_fondo">#FF000000</color>
+</resources>
